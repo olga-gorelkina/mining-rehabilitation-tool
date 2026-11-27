@@ -127,21 +127,25 @@ const rightTypes = ["Legal title", "Access", "Passage", "Cultivation or grazing"
 const quickIds = new Set(["restoration","futureMining","soil","water","aridityFit","settlement","labour","rights","historicalUse","exclusion","conflict","representation","maintenance","market","ocpFit"]);
 
 const statusOptions = ["Unknown", "Pending verification", "Manager estimate", "Verified evidence"];
+const reviewOptions = ["Unreviewed","Tentatively accepted","Manager confirmed","Legally verified","Rejected / contradicted"];
 const diagnostic = document.getElementById("diagnostic");
 const byId = id => document.getElementById(id);
+const escapeHtml = value => String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"})[ch]);
 const siteName = byId("siteName"), basin = byId("basin"), manager = byId("manager"), assessmentDate = byId("assessmentDate");
 const saveBtn = byId("saveBtn"), exportBtn = byId("exportBtn"), analyseBtn = byId("analyseBtn"), analyseBtnBottom = byId("analyseBtnBottom");
 const sampleBtn = byId("sampleBtn"), resetBtn = byId("resetBtn"), results = byId("results"), resultsTitle = byId("resultsTitle");
 const confidenceBadge = byId("confidenceBadge"), alerts = byId("alerts"), ranking = byId("ranking");
 const verificationList = byId("verificationList"), nextStep = byId("nextStep"), completionText = byId("completionText"), progressBar = byId("progressBar");
 const previousTenure = byId("previousTenure"), previousTenureStatus = byId("previousTenureStatus"), ocpSince = byId("ocpSince"), transferMethod = byId("transferMethod");
+const tenureDocumentation = byId("tenureDocumentation"), rightObtained = byId("rightObtained"), addLandEvidenceBtn = byId("addLandEvidenceBtn"), landEvidenceList = byId("landEvidenceList");
 const conflictSignal = byId("conflictSignal"), conflictEvidenceSource = byId("conflictEvidenceSource"), knownUses = byId("knownUses"), rightsNotes = byId("rightsNotes");
 const latitude = byId("latitude"), longitude = byId("longitude"), locateBtn = byId("locateBtn"), drawBtn = byId("drawBtn"), finishDrawBtn = byId("finishDrawBtn"), clearBoundaryBtn = byId("clearBoundaryBtn"), mapStatus = byId("mapStatus");
+const boundaryMetrics = byId("boundaryMetrics"), contextRadius = byId("contextRadius"), analyseContextBtn = byId("analyseContextBtn"), nearbyResults = byId("nearbyResults");
 const showAllBtn = byId("showAllBtn"), pathway = byId("pathway"), pathwayTitle = byId("pathwayTitle"), pathwayIntro = byId("pathwayIntro"), targetedQuestions = byId("targetedQuestions");
 const retainedRights = byId("retainedRights"), delegatedRights = byId("delegatedRights"), proposedOperator = byId("proposedOperator"), beneficiaries = byId("beneficiaries"), rightsDuration = byId("rightsDuration"), terminationCondition = byId("terminationCondition");
 const savePathwayBtn = byId("savePathwayBtn"), refineBtn = byId("refineBtn"), refinedOutput = byId("refinedOutput"), changeCategoryBtn = byId("changeCategoryBtn");
-let selectedCategory = null, pathways = {}, fullQuestionnaire = false;
-let map, siteMarker, boundaryLayer, drawing = false, boundaryPoints = [];
+let selectedCategory = null, pathways = {}, landEvidence = [], fullQuestionnaire = false;
+let map, siteMarker, boundaryLayer, contextLayer, drawing = false, boundaryPoints = [], nearbyContext = null;
 
 sections.forEach((section, sectionIndex) => {
   const el = document.createElement("section");
@@ -186,8 +190,8 @@ function allData() {
   return {
     schemaVersion: 1,
     metadata: { siteName: siteName.value, basin: basin.value, manager: manager.value, assessmentDate: assessmentDate.value },
-    spatial: { latitude: latitude.value, longitude: longitude.value, boundary: boundaryPoints },
-    landHistory: { previousTenure:previousTenure.value, previousTenureStatus:previousTenureStatus.value, ocpSince:ocpSince.value, transferMethod:transferMethod.value, conflictSignal:conflictSignal.value, conflictEvidenceSource:conflictEvidenceSource.value, knownUses:knownUses.value, rightsNotes:rightsNotes.value },
+    spatial: { latitude: latitude.value, longitude: longitude.value, boundary: boundaryPoints, contextRadius:contextRadius.value, nearbyContext },
+    landHistory: { previousTenure:previousTenure.value, tenureDocumentation:tenureDocumentation.value, rightObtained:rightObtained.value, previousTenureStatus:previousTenureStatus.value, ocpSince:ocpSince.value, transferMethod:transferMethod.value, conflictSignal:conflictSignal.value, conflictEvidenceSource:conflictEvidenceSource.value, knownUses:knownUses.value, rightsNotes:rightsNotes.value, evidence:landEvidence },
     diagnostic: questionMap(), selectedCategory, pathways, savedAt: new Date().toISOString()
   };
 }
@@ -199,15 +203,46 @@ function applyData(data) {
     const value = document.getElementById(id), status = document.getElementById(`${id}Status`);
     if (value) value.value = item.value; if (status) status.value = item.status;
   });
-  Object.entries(data.landHistory || {}).forEach(([key,value]) => { const el=byId(key); if(el) el.value=value ?? ""; });
+  const history={...(data.landHistory||{})};
+  if(history.previousTenure==="state")history.previousTenure="state_private";
+  const oldTransfer={"Purchase by agreement":"Purchase or amicable transfer","Expropriation":"Expropriation for public utility","Administrative allocation":"Transfer by State or public body","Lease or concession":"Lease","Land exchange":"Exchange","Several successive transfers":"Several successive instruments"};
+  if(oldTransfer[history.transferMethod])history.transferMethod=oldTransfer[history.transferMethod];
+  const oldReview={"Unknown":"Unreviewed","Reported / pending":"Tentatively accepted","Manager assessment":"Manager confirmed"};
+  if(oldReview[history.previousTenureStatus])history.previousTenureStatus=oldReview[history.previousTenureStatus];
+  Object.entries(history).forEach(([key,value]) => { const el=byId(key); if(el) el.value=value ?? ""; });
+  landEvidence=Array.isArray(history.evidence)?history.evidence:[]; renderLandEvidence();
   if (data.spatial) {
     latitude.value=data.spatial.latitude || ""; longitude.value=data.spatial.longitude || ""; boundaryPoints=data.spatial.boundary || [];
+    contextRadius.value=data.spatial.contextRadius || "10000"; nearbyContext=data.spatial.nearbyContext || null;
     if (latitude.value && longitude.value) locateMap(false);
     renderBoundary();
+    renderNearbyContext();
   }
   pathways=data.pathways || {}; selectedCategory=data.selectedCategory || null;
   if (selectedCategory) openPathway(selectedCategory, false);
   updateEvidenceUI();
+}
+
+function persistSilently() { localStorage.setItem("rehabDiagnostic",JSON.stringify(allData())); }
+function newEvidenceLead() {
+  landEvidence.push({id:crypto.randomUUID?.()||String(Date.now()),claim:"",sourceType:"Open source",sourceReference:"",recordDate:"",reviewStatus:"Unreviewed"});
+  renderLandEvidence(); persistSilently();
+}
+function renderLandEvidence() {
+  if(!landEvidence.length){landEvidenceList.innerHTML='<p class="map-status">No evidence leads recorded yet.</p>';return;}
+  landEvidenceList.innerHTML=landEvidence.map((item,i)=>`<div class="evidence-item" data-index="${i}">
+    <label class="evidence-claim">Claim or finding<input data-field="claim" value="${escapeHtml(item.claim||"")}" placeholder="e.g. parcel reportedly acquired by expropriation"></label>
+    <label>Evidence type<select data-field="sourceType">${["Open source","Manager knowledge","OCP archive","Legal document","Community account","Other"].map(x=>`<option ${item.sourceType===x?'selected':''}>${x}</option>`).join("")}</select></label>
+    <label>Document date<input data-field="recordDate" value="${escapeHtml(item.recordDate||"")}" placeholder="Year or date"></label>
+    <label class="evidence-source">Source URL or reference<input data-field="sourceReference" value="${escapeHtml(item.sourceReference||"")}" placeholder="URL, title, archive or file reference"></label>
+    <label>Review status<select data-field="reviewStatus">${reviewOptions.map(x=>`<option ${item.reviewStatus===x?'selected':''}>${x}</option>`).join("")}</select></label>
+    <button class="button ghost danger remove-evidence" type="button">Remove</button>
+  </div>`).join("");
+  landEvidenceList.querySelectorAll(".evidence-item").forEach(row=>{
+    const i=Number(row.dataset.index);
+    row.querySelectorAll("[data-field]").forEach(el=>el.addEventListener("change",()=>{landEvidence[i][el.dataset.field]=el.value;persistSilently();}));
+    row.querySelector(".remove-evidence").addEventListener("click",()=>{landEvidence.splice(i,1);renderLandEvidence();persistSilently();});
+  });
 }
 
 function updateEvidenceUI() {
@@ -357,6 +392,7 @@ function initMap() {
   street.addTo(map); L.control.layers({Street:street,Satellite:satellite}).addTo(map);
   map.on("click",e=>{
     if(!drawing) return;
+    nearbyContext=null; renderNearbyContext();
     boundaryPoints.push([Number(e.latlng.lat.toFixed(6)),Number(e.latlng.lng.toFixed(6))]); renderBoundary();
   });
 }
@@ -368,10 +404,94 @@ function locateMap(zoom=true) {
   mapStatus.textContent=boundaryPoints.length?`${boundaryPoints.length}-vertex provisional boundary recorded.`:"Reference point recorded; boundary not yet drawn.";
 }
 function renderBoundary() {
-  if(!map){mapStatus.textContent=boundaryPoints.length?`${boundaryPoints.length}-vertex boundary stored; map unavailable.`:"No boundary recorded.";return;}
-  if(boundaryLayer)boundaryLayer.remove();
-  if(boundaryPoints.length){boundaryLayer=L.polygon(boundaryPoints,{color:"#bd7b2a",weight:3,fillOpacity:.18}).addTo(map); if(boundaryPoints.length>2)map.fitBounds(boundaryLayer.getBounds(),{padding:[20,20]});}
+  if(map){
+    if(boundaryLayer)boundaryLayer.remove();
+    if(boundaryPoints.length){boundaryLayer=L.polygon(boundaryPoints,{color:"#bd7b2a",weight:3,fillOpacity:.18}).addTo(map); if(boundaryPoints.length>2)map.fitBounds(boundaryLayer.getBounds(),{padding:[20,20]});}
+  }
   mapStatus.textContent=boundaryPoints.length<3?`${boundaryPoints.length} point(s). Add at least three vertices.`:`${boundaryPoints.length}-vertex provisional operational boundary. Legal and mine-GIS verification required.`;
+  renderBoundaryMetrics();
+}
+function haversine(a,b) {
+  const rad=Math.PI/180, lat1=a[0]*rad, lat2=b[0]*rad, dLat=(b[0]-a[0])*rad, dLon=(b[1]-a[1])*rad;
+  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+  return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+}
+function boundaryMeasurements() {
+  if(boundaryPoints.length<3)return null;
+  const lat0=boundaryPoints.reduce((s,p)=>s+p[0],0)/boundaryPoints.length, rad=Math.PI/180, earth=6371000;
+  const xy=boundaryPoints.map(([lat,lng])=>[lng*rad*earth*Math.cos(lat0*rad),lat*rad*earth]);
+  let twiceArea=0, perimeter=0;
+  for(let i=0;i<xy.length;i++){const j=(i+1)%xy.length;twiceArea+=xy[i][0]*xy[j][1]-xy[j][0]*xy[i][1];perimeter+=haversine(boundaryPoints[i],boundaryPoints[j]);}
+  return {areaM2:Math.abs(twiceArea)/2,perimeterM:perimeter};
+}
+function renderBoundaryMetrics() {
+  const m=boundaryMeasurements();
+  boundaryMetrics.innerHTML=m?`<strong>Boundary measures</strong><span>${(m.areaM2/10000).toLocaleString(undefined,{maximumFractionDigits:2})} ha · ${(m.areaM2/1e6).toLocaleString(undefined,{maximumFractionDigits:3})} km² · ${(m.perimeterM/1000).toLocaleString(undefined,{maximumFractionDigits:2})} km perimeter</span><small>Calculated from the provisional operational boundary.</small>`:`<strong>Boundary measures</strong><span>Draw at least three points to calculate area and perimeter.</span>`;
+}
+function contextCentre() {
+  const pts=boundaryPoints.length>=3?boundaryPoints:null;
+  if(pts)return [pts.reduce((s,p)=>s+p[0],0)/pts.length,pts.reduce((s,p)=>s+p[1],0)/pts.length];
+  const lat=Number(latitude.value),lng=Number(longitude.value); return Number.isFinite(lat)&&Number.isFinite(lng)?[lat,lng]:null;
+}
+function pointInBoundary([lat,lng]) {
+  if(boundaryPoints.length<3)return false; let inside=false;
+  for(let i=0,j=boundaryPoints.length-1;i<boundaryPoints.length;j=i++){
+    const [yi,xi]=boundaryPoints[i],[yj,xj]=boundaryPoints[j];
+    if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+}
+function distanceToBoundary(pos) {
+  if(boundaryPoints.length<3)return {distance:haversine(contextCentre(),pos),basis:"site reference point"};
+  if(pointInBoundary(pos))return {distance:0,basis:"provisional boundary perimeter"};
+  const lat0=pos[0]*Math.PI/180, scaleX=111320*Math.cos(lat0), scaleY=110540;
+  const p=[pos[1]*scaleX,pos[0]*scaleY]; let minimum=Infinity;
+  for(let i=0;i<boundaryPoints.length;i++){
+    const a0=boundaryPoints[i],b0=boundaryPoints[(i+1)%boundaryPoints.length],a=[a0[1]*scaleX,a0[0]*scaleY],b=[b0[1]*scaleX,b0[0]*scaleY];
+    const dx=b[0]-a[0],dy=b[1]-a[1],den=dx*dx+dy*dy,t=den?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/den)):0;
+    minimum=Math.min(minimum,Math.hypot(p[0]-(a[0]+t*dx),p[1]-(a[1]+t*dy)));
+  }
+  return {distance:minimum,basis:"provisional boundary perimeter"};
+}
+function elementCentre(el) { return el.type==="node"?[el.lat,el.lon]:el.center?[el.center.lat,el.center.lon]:null; }
+function readablePopulation(value) { const n=Number(String(value||"").replace(/[^0-9.]/g,"")); return Number.isFinite(n)&&n>0?n:null; }
+async function analyseNearbyContext() {
+  const centre=contextCentre(); if(!centre){nearbyResults.innerHTML="<p>Enter coordinates or draw a boundary first.</p>";return;}
+  const radius=Number(contextRadius.value), [lat,lng]=centre;
+  const boundaryReach=boundaryPoints.length>=3?Math.max(...boundaryPoints.map(p=>haversine(centre,p))):0, queryRadius=Math.ceil(radius+boundaryReach);
+  const query=`[out:json][timeout:18];(node[\"place\"~\"^(city|town|village|hamlet)$\"](around:${queryRadius},${lat},${lng});way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)$\"][\"name\"](around:${queryRadius},${lat},${lng}););out tags center 250;`;
+  analyseContextBtn.disabled=true; analyseContextBtn.textContent="Analysing…"; nearbyResults.innerHTML="<p>Reading available settlement and road data…</p>";
+  try {
+    const endpoints=["https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter","https://ovp.dresel.systems/api-af/interpreter"];
+    let json=null,lastError=null;
+    for(const endpoint of endpoints){
+      const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),20000);
+      try {
+        const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:new URLSearchParams({data:query}),signal:controller.signal});
+        if(!response.ok)throw new Error(`server returned ${response.status}`);
+        json=await response.json(); break;
+      } catch(error) { lastError=error.name==="AbortError"?new Error("server timed out"):error; }
+      finally { clearTimeout(timer); }
+    }
+    if(!json)throw lastError||new Error("all map services were unavailable");
+    const settlements=new Map(), roads=new Map();
+    json.elements.forEach(el=>{
+      const tags=el.tags||{}, pos=elementCentre(el); if(!pos)return; const proximity=distanceToBoundary(pos); if(proximity.distance>radius)return;
+      if(tags.place){const name=tags.name||tags["name:fr"]||"Unnamed settlement", key=name.toLowerCase(), item={name,type:tags.place,distance:proximity.distance,distanceBasis:proximity.basis,population:readablePopulation(tags.population),populationDate:tags["population:date"]||null,populationSource:tags["source:population"]||"OpenStreetMap",reviewStatus:"Unreviewed",pos}; const old=settlements.get(key); if(!old||item.distance<old.distance)settlements.set(key,item);}
+      if(tags.highway){const name=tags.name||tags.ref; if(name){const key=name.toLowerCase(), item={name,type:tags.highway,distance:proximity.distance,distanceBasis:`${proximity.basis} (using mapped road-segment centre)`,pos}; const old=roads.get(key); if(!old||item.distance<old.distance)roads.set(key,item);}}
+    });
+    nearbyContext={analysedAt:new Date().toISOString(),centre,radius,distanceBasis:boundaryPoints.length>=3?"provisional boundary perimeter":"site reference point",settlements:[...settlements.values()].sort((a,b)=>a.distance-b.distance).slice(0,20),roads:[...roads.values()].sort((a,b)=>a.distance-b.distance).slice(0,20)};
+    renderNearbyContext(); saveDraft();
+  } catch(error) { nearbyResults.innerHTML=`<p>Nearby analysis could not be completed: ${error.message}. Try again later; the boundary record is unaffected.</p>`; }
+  finally { analyseContextBtn.disabled=false; analyseContextBtn.textContent="Analyse surroundings"; }
+}
+function renderNearbyContext() {
+  if(contextLayer){contextLayer.remove();contextLayer=null;}
+  if(!nearbyContext){nearbyResults.innerHTML="<p>No nearby-context analysis recorded.</p>";return;}
+  const settlements=nearbyContext.settlements||[], roads=nearbyContext.roads||[], withPop=settlements.filter(x=>x.population), knownPopulation=withPop.reduce((s,x)=>s+x.population,0);
+  nearbyResults.innerHTML=`<article class="villages-card"><h4>${settlements.length} settlements found</h4>${settlements.length?settlements.map((x,i)=>`<div class="village-review" data-index="${i}"><div><strong>${escapeHtml(x.name)}</strong><br><small>${escapeHtml(x.type)} · ${(x.distance/1000).toFixed(1)} km from ${escapeHtml(x.distanceBasis||nearbyContext.distanceBasis||"analysis centre")}<br>Population source: ${escapeHtml(x.populationSource||"OpenStreetMap / manager entry")}</small></div><label>Population estimate<input type="number" min="0" data-field="population" value="${x.population||""}" placeholder="Unknown"></label><label>Population year<input data-field="populationDate" value="${escapeHtml(x.populationDate||"")}" placeholder="Unknown"></label><label>Manager review<select data-field="reviewStatus">${reviewOptions.map(o=>`<option ${x.reviewStatus===o?'selected':''}>${o}</option>`).join("")}</select></label></div>`).join(""):"<p>None recorded in map data.</p>"}</article><article><h4>Population coverage</h4><p>${withPop.length?`${knownPopulation.toLocaleString()} residents recorded across ${withPop.length} of ${settlements.length} settlements.`:"No population figures are attached to the settlements found."}</p><p>Each figure remains provisional until reviewed.</p></article><article><h4>${roads.length} named major roads found</h4><ul>${roads.slice(0,8).map(x=>`<li>${escapeHtml(x.name)} (${escapeHtml(x.type)}) · ${(x.distance/1000).toFixed(1)} km</li>`).join("")||"<li>None recorded in map data</li>"}</ul></article><p class="context-note">OpenStreetMap-derived screening result within ${(nearbyContext.radius/1000).toFixed(0)} km. Settlement distance is measured from ${escapeHtml(nearbyContext.distanceBasis||"the analysis centre")}. Road distance uses the mapped road-segment centre. Population is incomplete where settlements lack a figure and must not be treated as a full census estimate.</p>`;
+  nearbyResults.querySelectorAll(".village-review").forEach(row=>{const i=Number(row.dataset.index);row.querySelectorAll("[data-field]").forEach(el=>el.addEventListener("change",()=>{settlements[i][el.dataset.field]=el.dataset.field==="population"?readablePopulation(el.value):el.value;nearbyContext.settlements=settlements;persistSilently();renderNearbyContext();}));});
+  if(map&&typeof L!=="undefined") { contextLayer=L.layerGroup().addTo(map); settlements.slice(0,20).forEach(x=>L.circleMarker(x.pos,{radius:5,color:"#0e6b4f",fillOpacity:.8}).bindTooltip(`${escapeHtml(x.name)} · ${(x.distance/1000).toFixed(1)} km`).addTo(contextLayer)); }
 }
 function syncConflictEvidence() {
   const mapValue={unknown:2,none_reported:3,historical:2,current_informal:1,active:0};
@@ -412,7 +532,7 @@ async function importDiagnostic(file) {
 function loadSample() {
   const values={restoration:3,futureMining:4,soil:2,terrain:3,water:1,aridityFit:4,ecologicalValue:3,settlement:4,labour:3,infrastructure:2,localOrganisation:2,rights:3,historicalUse:1,exclusion:1,usufruct:2,conflict:1,representation:1,benefitRules:1,maintenance:2,coordination:2,market:2,finance:2,ocpFit:4,reversibility:3};
   siteName.value="Illustrative semi-arid parcel"; basin.value="Khouribga"; manager.value="Diagnostic workshop";
-  previousTenure.value="soulaliyat"; previousTenureStatus.selectedIndex=1; transferMethod.value="Expropriation"; conflictSignal.value="current_informal"; conflictEvidenceSource.selectedIndex=1; knownUses.value="Reported seasonal grazing by neighbouring herders.";
+  previousTenure.value="soulaliyat"; tenureDocumentation.value="unknown"; rightObtained.value="Full ownership"; previousTenureStatus.value="Tentatively accepted"; transferMethod.value="Expropriation for public utility"; conflictSignal.value="current_informal"; conflictEvidenceSource.selectedIndex=1; knownUses.value="Reported seasonal grazing by neighbouring herders.";
   latitude.value="32.88"; longitude.value="-6.91"; locateMap();
   Object.entries(values).forEach(([id,value])=>{document.getElementById(id).value=value;document.getElementById(`${id}Status`).value=["rights","historicalUse","exclusion","conflict","representation","benefitRules"].includes(id)?1:2;});
   updateEvidenceUI();
@@ -428,11 +548,14 @@ showAllBtn.addEventListener("click",()=>{fullQuestionnaire=!fullQuestionnaire;ap
 locateBtn.addEventListener("click",()=>locateMap());
 drawBtn.addEventListener("click",()=>{drawing=!drawing;drawBtn.textContent=drawing?"Click map to add points":"Draw boundary";mapStatus.textContent=drawing?"Drawing active: click around the operational unit, then finish.":mapStatus.textContent;});
 finishDrawBtn.addEventListener("click",()=>{drawing=false;drawBtn.textContent="Draw boundary";renderBoundary();});
-clearBoundaryBtn.addEventListener("click",()=>{drawing=false;boundaryPoints=[];drawBtn.textContent="Draw boundary";renderBoundary();});
+clearBoundaryBtn.addEventListener("click",()=>{drawing=false;boundaryPoints=[];nearbyContext=null;drawBtn.textContent="Draw boundary";renderBoundary();renderNearbyContext();});
+analyseContextBtn.addEventListener("click",analyseNearbyContext);
+addLandEvidenceBtn.addEventListener("click",newEvidenceLead);
 conflictSignal.addEventListener("change",syncConflictEvidence); conflictEvidenceSource.addEventListener("change",syncConflictEvidence);
 savePathwayBtn.addEventListener("click",()=>saveCurrentPathway(true)); refineBtn.addEventListener("click",refineRecommendation);
 changeCategoryBtn.addEventListener("click",()=>{saveCurrentPathway(false);pathway.classList.add("hidden");setStage(1);results.scrollIntoView({behavior:"smooth",block:"start"});});
 assessmentDate.value = new Date().toISOString().slice(0,10);
 initMap();
 applyData(JSON.parse(localStorage.getItem("rehabDiagnostic") || "null"));
+renderLandEvidence();
 updateEvidenceUI();

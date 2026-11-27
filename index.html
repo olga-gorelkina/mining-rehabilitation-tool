@@ -71,7 +71,22 @@
           <button class="button ghost" id="finishDrawBtn">Finish boundary</button>
           <button class="button ghost danger" id="clearBoundaryBtn">Clear boundary</button>
           <p id="mapStatus" class="map-status">No boundary recorded.</p>
+          <div id="boundaryMetrics" class="spatial-metrics" aria-live="polite">
+            <strong>Boundary measures</strong><span>Draw at least three points to calculate area and perimeter.</span>
+          </div>
         </div>
+      </div>
+      <div class="nearby-panel">
+        <div>
+          <p class="section-label">Nearby context</p>
+          <h3>Settlements and major roads</h3>
+          <p>Uses the boundary centre, or the reference coordinates when no boundary is available. Results depend on available OpenStreetMap data.</p>
+        </div>
+        <div class="nearby-actions">
+          <label>Search radius<select id="contextRadius"><option value="5000">5 km</option><option value="10000" selected>10 km</option><option value="20000">20 km</option></select></label>
+          <button class="button secondary" id="analyseContextBtn">Analyse surroundings</button>
+        </div>
+        <div id="nearbyResults" class="nearby-results"><p>No nearby-context analysis recorded.</p></div>
       </div>
     </section>
 
@@ -79,14 +94,21 @@
       <div><p class="section-label">Rapid rights history</p><h2>What is already known about the land?</h2></div>
       <p>Approximate or partial answers are useful. Record their evidence status and send unresolved matters for verification later.</p>
       <div class="history-grid">
-        <label>Land status before OCP<select id="previousTenure"><option value="unknown">Unknown</option><option value="soulaliyat">Soulaliyat / collective land</option><option value="melk">Private melk</option><option value="state">State or public land</option><option value="habous">Habous</option><option value="forest">Forest domain</option><option value="mixed">Mixed or multiple parcels</option><option value="other">Other</option></select></label>
-        <label>Evidence status<select id="previousTenureStatus"><option>Unknown</option><option>Reported / pending</option><option>Manager assessment</option><option>Legally verified</option></select></label>
+        <label>Land regime before OCP<select id="previousTenure"><option value="unknown">Unknown</option><option value="melk">Private land (melk)</option><option value="soulaliyat">Soulaliyat / collective land</option><option value="guich">Guich land</option><option value="habous">Habous land</option><option value="state_private">State private domain</option><option value="forest">State forest domain</option><option value="state_public">State public domain</option><option value="territorial">Territorial authority land</option><option value="public_entity">Other public establishment or enterprise</option><option value="mixed">Mixed status across parcels</option><option value="other">Other</option></select></label>
+        <label>Registration / documentation<select id="tenureDocumentation"><option value="unknown">Unknown</option><option value="titled">Registered title</option><option value="registration_pending">Registration in progress</option><option value="moulkia">Unregistered with moulkia or other document</option><option value="undocumented">Unregistered without clear documentary proof</option><option value="administrative_delimitation">Administrative delimitation</option><option value="mixed">Mixed across parcels</option><option value="not_applicable">Not applicable / different regime</option></select></label>
         <label>OCP operating since<input id="ocpSince" type="number" min="1900" max="2100" placeholder="Year"></label>
-        <label>Transfer mechanism<select id="transferMethod"><option value="unknown">Unknown</option><option>Purchase by agreement</option><option>Expropriation</option><option>Administrative allocation</option><option>Lease or concession</option><option>Land exchange</option><option>Several successive transfers</option><option>Other</option></select></label>
+        <label>Right obtained by OCP<select id="rightObtained"><option value="unknown">Unknown</option><option>Full ownership</option><option>Usufruct or other real right</option><option>Lease or concession</option><option>Temporary occupation or access</option><option>Servitude / right of way</option><option>Mining title only</option><option>Mixed rights</option><option>Other</option></select></label>
+        <label>Legal instrument<select id="transferMethod"><option value="unknown">Unknown</option><option>Purchase or amicable transfer</option><option>Expropriation for public utility</option><option>Transfer by State or public body</option><option>Institutional transfer from OCP predecessor</option><option>Contribution of land as capital</option><option>Exchange</option><option>Lease</option><option>Concession</option><option>Usufruct, surface right or emphyteutic lease</option><option>Partnership agreement</option><option>Temporary occupation or servitude</option><option>Donation or other free transfer</option><option>Court judgment or legal regularisation</option><option>Several successive instruments</option><option>Other</option></select></label>
+        <label>Overall review status<select id="previousTenureStatus"><option>Unreviewed</option><option>Tentatively accepted</option><option>Manager confirmed</option><option>Legally verified</option><option>Rejected / contradicted</option></select></label>
         <label>Known conflict or claim<select id="conflictSignal"><option value="unknown">Unknown</option><option value="none_reported">None reported</option><option value="historical">Historical conflict</option><option value="current_informal">Current informal use or claim</option><option value="active">Active conflict or litigation</option></select></label>
         <label>Conflict evidence<select id="conflictEvidenceSource"><option>Unknown</option><option>Reported by one actor</option><option>Multiple consistent accounts</option><option>Documented / verified</option></select></label>
         <label class="wide">Known historical or current uses<textarea id="knownUses" rows="2" placeholder="Grazing, cultivation, passage, water access, harvesting…"></textarea></label>
         <label class="wide">Notes on transfer, compensation, claims or commitments<textarea id="rightsNotes" rows="3" placeholder="What is known, by whom, and what still needs verification?"></textarea></label>
+      </div>
+      <div class="evidence-register">
+        <div class="panel-heading"><div><p class="section-label">Evidence register</p><h3>Transfer and land-history leads</h3></div><button class="button secondary" id="addLandEvidenceBtn">Add evidence lead</button></div>
+        <p>Record manager knowledge, legal documents or open-source findings separately. A public source is only a lead until it is reviewed.</p>
+        <div id="landEvidenceList"></div>
       </div>
     </section>
 

@@ -50,8 +50,29 @@ main { width: min(1180px, calc(100% - 2rem)); margin: 2rem auto 4rem; }
 #map { min-height: 420px; border: 1px solid var(--line); border-radius: .75rem; background: linear-gradient(135deg,#e7ece9,#f4f0e7); z-index: 1; }
 .map-controls { display: flex; flex-direction: column; gap: .7rem; }
 .map-status { margin: .2rem 0 0; padding: .7rem; background: var(--sand); border-radius: .5rem; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.spatial-metrics { display: grid; gap: .25rem; padding: .75rem; border: 1px solid var(--line); border-radius: .55rem; color: var(--muted); font-size: .84rem; }
+.spatial-metrics strong { color: var(--green-dark); }
+.nearby-panel { display: grid; grid-template-columns: 1.2fr .8fr; gap: 1rem; margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #fafcfb; }
+.nearby-panel h3 { margin-bottom: .35rem; }
+.nearby-panel p { margin-bottom: 0; color: var(--muted); line-height: 1.45; }
+.nearby-actions { display: flex; align-items: end; justify-content: flex-end; gap: .65rem; }
+.nearby-results { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3,1fr); gap: .7rem; }
+.nearby-results article { padding: .8rem; border-radius: .6rem; background: white; border: 1px solid var(--line); }
+.nearby-results h4 { margin: 0 0 .35rem; color: var(--green-dark); }
+.nearby-results ul { margin: .35rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+.nearby-results .context-note { grid-column: 1 / -1; font-size: .8rem; }
+.nearby-results .villages-card { grid-column: span 2; }
 .history-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: .85rem; }
 .history-grid .wide { grid-column: span 2; }
+.evidence-register { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.evidence-register > p { color: var(--muted); }
+.evidence-item { display: grid; grid-template-columns: 1.2fr .8fr .8fr 1fr auto; gap: .65rem; align-items: end; padding: .8rem; margin-top: .7rem; border: 1px solid var(--line); border-radius: .65rem; background: #fafcfb; }
+.evidence-item .evidence-claim { grid-column: span 2; }
+.evidence-item .evidence-source { grid-column: span 2; }
+.village-review { display: grid; grid-template-columns: 1.2fr .7fr .7fr 1fr; gap: .5rem; align-items: end; padding: .6rem 0; border-top: 1px solid var(--line); }
+.village-review:first-of-type { border-top: 0; }
+.village-review label { font-size: .78rem; }
+.village-review input, .village-review select { padding: .5rem; font-size: .82rem; }
 .show-more-row { display: flex; align-items: center; gap: .8rem; margin: .85rem 0 0; color: var(--muted); font-size: .82rem; }
 .diagnostic-section .question.hidden-question { display: none; }
 .diagnostic-section.hidden-section { display: none; }
@@ -113,7 +134,10 @@ footer { padding: 1.5rem; text-align: center; color: var(--muted); font-size: .8
 @media (max-width: 920px) {
   .topbar { position: static; align-items: flex-start; flex-direction: column; }
   .intro, .identity-grid, .question-grid, .results-grid, .history-grid, .targeted-grid { grid-template-columns: 1fr 1fr; }
-  .map-layout { grid-template-columns: 1fr; }
+  .map-layout, .nearby-panel { grid-template-columns: 1fr; }
+  .evidence-item { grid-template-columns: 1fr 1fr; }
+  .evidence-item .evidence-claim, .evidence-item .evidence-source { grid-column: span 2; }
+  .nearby-actions { justify-content: flex-start; }
   .question { grid-template-columns: 1fr; }
   .project-summary { grid-template-columns: 40px 1fr 80px 30px; }
   .project-reason { grid-column: 2 / 5; }
@@ -124,6 +148,10 @@ footer { padding: 1.5rem; text-align: center; color: var(--muted); font-size: .8
   .workflow { grid-template-columns: 1fr 1fr; }
   .intro, .identity-grid, .question-grid, .results-grid, .history-grid, .targeted-grid, .rights-columns { grid-template-columns: 1fr; }
   .history-grid .wide { grid-column: span 1; }
+  .nearby-results { grid-template-columns: 1fr; }
+  .nearby-results .villages-card { grid-column: span 1; }
+  .evidence-item, .village-review { grid-template-columns: 1fr; }
+  .evidence-item .evidence-claim, .evidence-item .evidence-source { grid-column: span 1; }
   .header-actions .button:not(.primary) { display: none; }
   .panel-heading { flex-direction: column; }
   .completion { text-align: left; width: 100%; }
