@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Governance-aware diagnostic and project prioritisation for mining rehabilitation sites">
+  <title>Mining Rehabilitation Decision Tool</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">OCP mining territories</p>
+      <h1>Rehabilitation Decision Tool</h1>
+    </div>
+    <div class="header-actions">
+      <button class="button secondary" id="saveBtn">Save draft</button>
+      <button class="button secondary" id="importBtn">Import diagnostic</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+      <button class="button secondary" id="exportBtn">Export diagnostic</button>
+      <button class="button primary" id="analyseBtn">Generate recommendations</button>
+    </div>
+  </header>
+
+  <main>
+    <nav class="workflow" aria-label="Decision stages">
+      <span class="active"><b>1</b> Rapid diagnosis</span><span><b>2</b> Provisional options</span><span><b>3</b> Project pathway</span><span><b>4</b> Verification</span>
+    </nav>
+    <section class="intro panel">
+      <div>
+        <p class="section-label">Decision logic</p>
+        <h2>Diagnose the site before selecting its future use</h2>
+        <p>This tool ranks project archetypes using biophysical conditions, territorial capabilities, property and use rights, governance feasibility, and market access. Physical restoration remains the common baseline.</p>
+      </div>
+      <div class="principle">
+        <span>Important</span>
+        <p>Missing information is allowed. Mark it as <strong>pending verification</strong> or <strong>unknown</strong>; the recommendation will show lower confidence and identify what must be verified.</p>
+      </div>
+    </section>
+
+    <section class="site-card panel">
+      <div class="panel-heading">
+        <div>
+          <p class="section-label">Site record</p>
+          <h2>Diagnostic identity</h2>
+        </div>
+        <div class="completion" aria-live="polite"><span id="completionText">0% evidenced</span><div class="progress"><i id="progressBar"></i></div></div>
+      </div>
+      <div class="identity-grid">
+        <label>Site name<input id="siteName" placeholder="e.g. Benamir North parcel"></label>
+        <label>Mining basin<select id="basin"><option>Khouribga</option><option>Gantour</option><option>Benguerir</option><option>Youssoufia</option><option>Other</option></select></label>
+        <label>Diagnostic lead<input id="manager" placeholder="Manager or team"></label>
+        <label>Assessment date<input id="assessmentDate" type="date"></label>
+      </div>
+    </section>
+
+    <section class="map-card panel">
+      <div class="panel-heading">
+        <div><p class="section-label">Spatial context</p><h2>Locate the rehabilitation unit</h2></div>
+        <span class="provisional-tag">Operational boundary · not cadastral</span>
+      </div>
+      <p>Enter coordinates, then click points on the map to outline the provisional decision unit. Switch between street and satellite imagery to inspect the physical footprint.</p>
+      <div class="map-layout">
+        <div id="map" aria-label="Interactive site map"></div>
+        <div class="map-controls">
+          <label>Latitude<input id="latitude" type="number" step="any" placeholder="32.88"></label>
+          <label>Longitude<input id="longitude" type="number" step="any" placeholder="-6.91"></label>
+          <button class="button secondary" id="locateBtn">Locate</button>
+          <button class="button secondary" id="drawBtn">Draw boundary</button>
+          <button class="button ghost" id="finishDrawBtn">Finish boundary</button>
+          <button class="button ghost danger" id="clearBoundaryBtn">Clear boundary</button>
+          <p id="mapStatus" class="map-status">No boundary recorded.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="land-history panel">
+      <div><p class="section-label">Rapid rights history</p><h2>What is already known about the land?</h2></div>
+      <p>Approximate or partial answers are useful. Record their evidence status and send unresolved matters for verification later.</p>
+      <div class="history-grid">
+        <label>Land status before OCP<select id="previousTenure"><option value="unknown">Unknown</option><option value="soulaliyat">Soulaliyat / collective land</option><option value="melk">Private melk</option><option value="state">State or public land</option><option value="habous">Habous</option><option value="forest">Forest domain</option><option value="mixed">Mixed or multiple parcels</option><option value="other">Other</option></select></label>
+        <label>Evidence status<select id="previousTenureStatus"><option>Unknown</option><option>Reported / pending</option><option>Manager assessment</option><option>Legally verified</option></select></label>
+        <label>OCP operating since<input id="ocpSince" type="number" min="1900" max="2100" placeholder="Year"></label>
+        <label>Transfer mechanism<select id="transferMethod"><option value="unknown">Unknown</option><option>Purchase by agreement</option><option>Expropriation</option><option>Administrative allocation</option><option>Lease or concession</option><option>Land exchange</option><option>Several successive transfers</option><option>Other</option></select></label>
+        <label>Known conflict or claim<select id="conflictSignal"><option value="unknown">Unknown</option><option value="none_reported">None reported</option><option value="historical">Historical conflict</option><option value="current_informal">Current informal use or claim</option><option value="active">Active conflict or litigation</option></select></label>
+        <label>Conflict evidence<select id="conflictEvidenceSource"><option>Unknown</option><option>Reported by one actor</option><option>Multiple consistent accounts</option><option>Documented / verified</option></select></label>
+        <label class="wide">Known historical or current uses<textarea id="knownUses" rows="2" placeholder="Grazing, cultivation, passage, water access, harvesting…"></textarea></label>
+        <label class="wide">Notes on transfer, compensation, claims or commitments<textarea id="rightsNotes" rows="3" placeholder="What is known, by whom, and what still needs verification?"></textarea></label>
+      </div>
+    </section>
+
+    <section id="diagnostic"></section>
+
+    <div class="show-more-row"><button class="button ghost" id="showAllBtn">Show full evidence questionnaire</button><span>Optional before the first recommendation</span></div>
+
+    <section class="actions-row">
+      <button class="button ghost" id="sampleBtn">Load illustrative site</button>
+      <button class="button ghost danger" id="resetBtn">Clear diagnostic</button>
+      <button class="button primary large" id="analyseBtnBottom">Generate recommendations</button>
+    </section>
+
+    <section id="results" class="results panel hidden" aria-live="polite">
+      <div class="panel-heading">
+        <div>
+          <p class="section-label">Decision support</p>
+          <h2 id="resultsTitle">Prioritised project archetypes</h2>
+        </div>
+        <div id="confidenceBadge" class="confidence"></div>
+      </div>
+      <div id="alerts"></div>
+      <div id="ranking" class="ranking"></div>
+      <div class="results-grid">
+        <article>
+          <h3>Information to verify</h3>
+          <ul id="verificationList" class="plain-list"></ul>
+        </article>
+        <article>
+          <h3>Recommended next step</h3>
+          <p id="nextStep"></p>
+        </article>
+      </div>
+      <p class="disclaimer">Decision-support output only. Legal, technical, environmental and community validation remains required before commitment.</p>
+    </section>
+
+    <section id="pathway" class="pathway panel hidden">
+      <div class="panel-heading"><div><p class="section-label">Selected pathway</p><h2 id="pathwayTitle">Project-specific diagnostic</h2></div><button class="button ghost" id="changeCategoryBtn">Return to all categories</button></div>
+      <p id="pathwayIntro"></p>
+      <div id="targetedQuestions" class="targeted-grid"></div>
+      <div class="rights-builder">
+        <div><p class="section-label">Rights architecture</p><h3>Configure the proposed bundle of rights</h3></div>
+        <div class="rights-columns">
+          <fieldset><legend>Rights retained by OCP</legend><div id="retainedRights"></div></fieldset>
+          <fieldset><legend>Rights delegated to operator or community</legend><div id="delegatedRights"></div></fieldset>
+        </div>
+        <div class="identity-grid">
+          <label>Proposed operator<input id="proposedOperator" placeholder="Cooperative, concessionaire, OCP entity…"></label>
+          <label>Intended beneficiaries<input id="beneficiaries" placeholder="Rights holders, village, youth, wider territory…"></label>
+          <label>Indicative duration<input id="rightsDuration" placeholder="e.g. 10 years, renewable"></label>
+          <label>Reversion or termination condition<input id="terminationCondition" placeholder="Future mining, breach, review date…"></label>
+        </div>
+      </div>
+      <div class="actions-row"><button class="button secondary" id="savePathwayBtn">Save pathway</button><button class="button primary" id="refineBtn">Refine recommendation</button></div>
+      <div id="refinedOutput"></div>
+    </section>
+  </main>
+
+  <footer>Prototype framework · Standardised diagnosis, site-specific decisions</footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
